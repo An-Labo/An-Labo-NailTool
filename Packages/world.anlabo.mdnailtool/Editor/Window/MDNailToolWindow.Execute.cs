@@ -577,6 +577,12 @@ namespace world.anlabo.mdnailtool.Editor.Window
 					{
 						NailSetupProcessor.CreateBackup(avatar.gameObject);
 					}
+					catch (MissingScriptBackupException e)
+					{
+						ToolConsole.Warn("Backup", $"Backup skipped: missing scripts. Setup stopped.\n{e.Message}");
+						this.ShowErrorBanner(string.Format(S("error.execute.backup_missing_script"), string.Join(", ", e.ObjectNames)), e);
+						return;
+					}
 					catch (Exception e)
 					{
 						ToolConsole.Warn("Backup", $"Backup creation failed. Setup stopped.\n{e}");

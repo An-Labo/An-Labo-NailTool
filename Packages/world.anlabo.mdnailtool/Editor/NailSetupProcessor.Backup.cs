@@ -41,14 +41,30 @@ namespace world.anlabo.mdnailtool.Editor {
 			if (string.IsNullOrEmpty(uniquePath) || File.Exists(uniquePath))
 				throw new IOException($"Could not reserve a new backup path: {prefabPath}");
 
+			// 外れたスクリプトがあると Unity が prefab 保存を拒む。外して保存すると元に戻せないバックアップになるので、名前を出して止める。
+			System.Collections.Generic.List<string> missingFrom = new();
+			foreach (Transform t in avatarGameObject.GetComponentsInChildren<Transform>(true)) {
+				if (GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(t.gameObject) > 0) missingFrom.Add(t.name);
+			}
+			if (missingFrom.Count > 0) throw new MissingScriptBackupException(missingFrom);
+
 			GameObject clonedObject = Object.Instantiate(avatarGameObject);
+			// Unity は保存失敗の理由をコンソールにだけ出すため、問い合わせのエラー文に載るよう拾っておく。
+			System.Text.StringBuilder unityReasons = new();
+			void CollectReason(string message, string _, LogType type) {
+				if (type == LogType.Error || type == LogType.Exception || type == LogType.Assert) unityReasons.AppendLine(message);
+			}
+			Application.logMessageReceived += CollectReason;
 			try {
 				GameObject savedPrefab = PrefabUtility.SaveAsPrefabAsset(clonedObject, uniquePath, out bool success);
 				if (!success || savedPrefab == null || !File.Exists(uniquePath)
-					|| string.IsNullOrEmpty(AssetDatabase.AssetPathToGUID(uniquePath)))
-					throw new IOException($"Could not save the avatar backup: {uniquePath}");
+					|| string.IsNullOrEmpty(AssetDatabase.AssetPathToGUID(uniquePath))) {
+					string reason = unityReasons.Length > 0 ? $"\nUnity: {unityReasons.ToString().TrimEnd()}" : "";
+					throw new IOException($"Could not save the avatar backup: {uniquePath}{reason}");
+				}
 				return uniquePath;
 			} finally {
+				Application.logMessageReceived -= CollectReason;
 				if (clonedObject != null) Object.DestroyImmediate(clonedObject);
 			}
 		}
@@ -76,6 +92,15 @@ namespace world.anlabo.mdnailtool.Editor {
 
 				ToolConsole.Error("NailSetup", $"Failed to obtain nail prefix. ({this.NailPrefab?.name ?? "(null)"})");
 			return "";
+		}
+	}
+
+	internal sealed class MissingScriptBackupException : IOException {
+		internal System.Collections.Generic.IReadOnlyList<string> ObjectNames { get; }
+
+		internal MissingScriptBackupException(System.Collections.Generic.IReadOnlyList<string> objectNames)
+			: base($"Could not save the avatar backup: missing script(s) on {string.Join(", ", objectNames)}") {
+			this.ObjectNames = objectNames;
 		}
 	}
 }
