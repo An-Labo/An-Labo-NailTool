@@ -23,6 +23,7 @@ namespace world.anlabo.mdnailtool.Editor.Model {
 			MDNailToolDefines.DB_SHOP_FILE_PATH,
 			MDNailToolDefines.DB_NAIL_SHAPE_FILE_PATH,
 			MDNailToolDefines.DB_ADDITIONAL_ASSETS_FILE_PATH,
+			MDNailToolDefines.DB_NAIL_DESIGN_GROUP_FILE_PATH,
 		};
 
 		private static bool _refreshScheduled;
@@ -120,6 +121,7 @@ namespace world.anlabo.mdnailtool.Editor.Model {
 			else if (path == MDNailToolDefines.DB_SHOP_FILE_PATH) DBShop.ClearCache();
 			else if (path == MDNailToolDefines.DB_NAIL_SHAPE_FILE_PATH) DBNailShape.ClearCache();
 			else if (path == MDNailToolDefines.DB_ADDITIONAL_ASSETS_FILE_PATH) DBAdditionalAssets.ClearCache();
+			else if (path == MDNailToolDefines.DB_NAIL_DESIGN_GROUP_FILE_PATH) DBNailDesignGroup.ClearCache();
 		}
 
 		private static void ClearAllCaches() {
@@ -127,6 +129,7 @@ namespace world.anlabo.mdnailtool.Editor.Model {
 			DBShop.ClearCache();
 			DBNailShape.ClearCache();
 			DBAdditionalAssets.ClearCache();
+			DBNailDesignGroup.ClearCache();
 			INailProcessor.ClearCreatedMaterialCash();
 			INailProcessor.ClearPreviewMaterialCash();
 			MDNailToolDefines.ClearResourcePathCache();

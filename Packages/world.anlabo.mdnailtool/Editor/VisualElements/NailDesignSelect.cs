@@ -71,9 +71,15 @@ namespace world.anlabo.mdnailtool.Editor.VisualElements {
 				this._list.Remove(visualElement);
 			}
 			using DBNailDesign dbNailDesign = new();
-			this.LatestInstalledDesignName = dbNailDesign.collection
+			// まとめのサムネは個別のサムネに足して並べる。まとめでしか手に入らないネイルは個別のサムネを出さない
+			bool IsInstalledEntry(NailDesign design) => DBNailDesignGroup.IsInstalledListEntry(dbNailDesign, design);
+			List<NailDesign> entries = dbNailDesign.collection
 				.Where(design => string.IsNullOrEmpty(design.ParentVariant))
-				.Where(dbNailDesign.IsInstalledDesignGroup)
+				.Where(design => !DBNailDesignGroup.IsGroupOnly(design))
+				.Concat(DBNailDesignGroup.CreateListEntries(dbNailDesign))
+				.ToList();
+			this.LatestInstalledDesignName = entries
+				.Where(IsInstalledEntry)
 				.OrderByDescending(design => design.EffectiveSortOrder)
 				.ThenByDescending(design => design.Id)
 				.Select(design => design.DesignName)
@@ -86,15 +92,13 @@ namespace world.anlabo.mdnailtool.Editor.VisualElements {
 
 			if (GlobalSetting.EnableBetaFeatures) this.AddExternalNailCard();
 
-			IOrderedEnumerable<NailDesign> ordered = dbNailDesign.collection
-				.Where(design => string.IsNullOrEmpty(design.ParentVariant))
-				.OrderByDescending(dbNailDesign.IsInstalledDesignGroup);
+			IOrderedEnumerable<NailDesign> ordered = entries.OrderByDescending(IsInstalledEntry);
 			ordered = sortByNewest
 				? ordered.ThenByDescending(d => d.EffectiveSortOrder)
 				         .ThenByDescending(d => d.Id)
-				         .ThenByDescending(d => useCounts.GetValueOrDefault(d.DesignName, 0))
+				         .ThenByDescending(d => DBNailDesignGroup.UseCountOf(d, useCounts))
 				         .ThenByDescending(d => lastUsedTime.GetValueOrDefault(d.DesignName, DateTime.MinValue))
-				: ordered.ThenByDescending(d => useCounts.GetValueOrDefault(d.DesignName, 0))
+				: ordered.ThenByDescending(d => DBNailDesignGroup.UseCountOf(d, useCounts))
 				         .ThenByDescending(d => lastUsedTime.GetValueOrDefault(d.DesignName, DateTime.MinValue))
 				         .ThenByDescending(d => d.EffectiveSortOrder)
 				         .ThenByDescending(d => d.Id);
@@ -142,7 +146,7 @@ namespace world.anlabo.mdnailtool.Editor.VisualElements {
 				nailElement.Add(nailTitle);
 
 				this._list.Add(nailElement);
-				bool isInstalled = dbNailDesign.IsInstalledDesignGroup(nailDesign);
+				bool isInstalled = IsInstalledEntry(nailDesign);
 
 				if (isInstalled) {
 					thumbnailButton.name = nailDesign.DesignName;

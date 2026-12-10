@@ -83,6 +83,7 @@ namespace world.anlabo.mdnailtool.Editor
 		public static string DB_SHOP_FILE_PATH => DB_PATH + "shop.json";
 		public static string DB_NAIL_SHAPE_FILE_PATH => DB_PATH + "nailShape.json";
 		public static string DB_NAIL_DESIGN_FILE_PATH => DB_PATH + "nailDesign.json";
+		public static string DB_NAIL_DESIGN_GROUP_FILE_PATH => DB_PATH + "nailDesignGroup.json";
 		public static string DB_ADDITIONAL_ASSETS_FILE_PATH => DB_PATH + "additionalAssets.json";
 		public static string DB_CHANGELOG_FILE_PATH => DB_PATH + "changelog.json";
 		public static string DB_FAQ_FILE_PATH => DB_PATH + "faq.json";

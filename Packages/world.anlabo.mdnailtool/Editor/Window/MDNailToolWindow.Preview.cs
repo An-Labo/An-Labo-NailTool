@@ -26,9 +26,21 @@ namespace world.anlabo.mdnailtool.Editor.Window
 {
 	public partial class MDNailToolWindow
 	{
+		// まとめのサムネから開いている間だけ入る。バリアントの欄にまとめの収録ネイルを並べるために使う
+		private string? _activeDesignGroup;
+
 		private void OnSelectNail(string designName)
 		{
+			NailDesignGroup? group = DBNailDesignGroup.Find(designName);
+			this._activeDesignGroup = group?.GroupName;
 			if (this.TryAddMultiNail(designName)) return;
+			if (group != null)
+			{
+				using DBNailDesign dbNailDesign = new();
+				NailDesign? first = DBNailDesignGroup.FindInstalledMembers(dbNailDesign, group).FirstOrDefault();
+				if (first == null) return;
+				designName = first.DesignName;
+			}
 			this.ShowNailDesign(designName, null, null);
 		}
 
@@ -78,10 +90,29 @@ namespace world.anlabo.mdnailtool.Editor.Window
 			this.RequestScenePreviewUpdate();
 
 			// バリアントドロップダウンを更新（マテリアルバリエーション欄と入れ替え表示）
+			// まとめのサムネから来た時は、まとめの収録ネイルのうち持っている物を並べる
+			NailDesignGroup? activeGroup = DBNailDesignGroup.Find(this._activeDesignGroup);
+			List<NailDesign> groupMembers = activeGroup != null
+				? DBNailDesignGroup.FindInstalledMembers(dbNailDesign, activeGroup)
+				: new List<NailDesign>();
+			if (!groupMembers.Any(member => member.DesignName == designName)) this._activeDesignGroup = null;
+
 			string? parentName = design.ParentVariant;
 			string parentDesignName = !string.IsNullOrEmpty(parentName) ? parentName! : designName;
 			IReadOnlyList<NailDesign> variantChildren = dbNailDesign.FindChildVariants(parentDesignName);
-			if (variantChildren.Count > 0 && this._nailVariantDropDown != null)
+			if (this._activeDesignGroup != null && this._nailVariantDropDown != null)
+			{
+				string langKey = CurrentLanguageData.language;
+				this._variantDisplayNames = new Dictionary<string, string>();
+				var variantChoices = new List<string>();
+				foreach (NailDesign member in groupMembers)
+				{
+					this._variantDisplayNames[member.DesignName] = member.DisplayNames?.GetValueOrDefault(langKey, member.DesignName) ?? member.DesignName;
+					variantChoices.Add(member.DesignName);
+				}
+				this.ShowVariantDropDown(variantChoices, designName);
+			}
+			else if (variantChildren.Count > 0 && this._nailVariantDropDown != null)
 			{
 				string langKey = CurrentLanguageData.language;
 				this._variantDisplayNames = new Dictionary<string, string>();
@@ -105,17 +136,7 @@ namespace world.anlabo.mdnailtool.Editor.Window
 					variantChoices.Add(child.DesignName);
 				}
 
-				var displayMap = this._variantDisplayNames;
-				this._nailVariantDropDown.choices = variantChoices;
-				this._nailVariantDropDown.SetValueWithoutNotify(designName);
-				this._nailVariantDropDown.formatListItemCallback = name =>
-					name != null && displayMap.TryGetValue(name, out string? dn) ? dn : name ?? "";
-				this._nailVariantDropDown.formatSelectedValueCallback = name =>
-					name != null && displayMap.TryGetValue(name, out string? dn) ? dn : name ?? "";
-
-				// マテリアルドロップダウンを隠し、バリアントドロップダウンを表示
-				this._nailMaterialDropDown!.style.display = DisplayStyle.None;
-				this._nailVariantDropDown.style.display = DisplayStyle.Flex;
+				this.ShowVariantDropDown(variantChoices, designName);
 			}
 			else
 			{
@@ -127,6 +148,22 @@ namespace world.anlabo.mdnailtool.Editor.Window
 				}
 			}
 			this.UpdateStepSectionStates();
+		}
+
+		private void ShowVariantDropDown(List<string> variantChoices, string designName)
+		{
+			if (this._nailVariantDropDown == null || this._variantDisplayNames == null) return;
+			var displayMap = this._variantDisplayNames;
+			this._nailVariantDropDown.choices = variantChoices;
+			this._nailVariantDropDown.SetValueWithoutNotify(designName);
+			this._nailVariantDropDown.formatListItemCallback = name =>
+				name != null && displayMap.TryGetValue(name, out string? dn) ? dn : name ?? "";
+			this._nailVariantDropDown.formatSelectedValueCallback = name =>
+				name != null && displayMap.TryGetValue(name, out string? dn) ? dn : name ?? "";
+
+			// マテリアルドロップダウンを隠し、バリアントドロップダウンを表示
+			this._nailMaterialDropDown!.style.display = DisplayStyle.None;
+			this._nailVariantDropDown.style.display = DisplayStyle.Flex;
 		}
 
 		private void OnChangeNailVariantDropDown(ChangeEvent<string> evt)

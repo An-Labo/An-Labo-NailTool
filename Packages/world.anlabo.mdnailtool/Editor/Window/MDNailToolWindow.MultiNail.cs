@@ -324,24 +324,40 @@ namespace world.anlabo.mdnailtool.Editor.Window
 			if (!this.IsMultiNailMode) return false;
 
 			using DBNailDesign db = new();
-			NailDesign? design = db.FindNailDesignByDesignName(designName);
-			if (design == null) return true;
-			string groupName = string.IsNullOrEmpty(design.ParentVariant) ? design.DesignName : design.ParentVariant!;
-			NailDesign? group = db.FindNailDesignByDesignName(groupName) ?? design;
+			string lang = LanguageManager.CurrentLanguageData.language;
+			string DisplayOf(NailDesign d) => d.DisplayNames?.GetValueOrDefault(lang, d.DesignName) ?? d.DesignName;
 
-			MultiNailRow? existing = this._multiNailRows.FirstOrDefault(r => r.GroupName == group.DesignName);
+			// まとめのサムネも1行にし、収録ネイルを行の中で選び替える
+			NailDesignGroup? designGroup = DBNailDesignGroup.Find(designName);
+			NailDesign? design = designGroup == null ? db.FindNailDesignByDesignName(designName) : null;
+			if (design == null && designGroup == null) return true;
+			string rowGroupName;
+			string rowDisplayName;
+			var members = new List<NailDesign>();
+			if (designGroup != null)
+			{
+				rowGroupName = designGroup.GroupName;
+				rowDisplayName = DBNailDesignGroup.DisplayOf(designGroup, lang);
+				members.AddRange(DBNailDesignGroup.FindMembers(db, designGroup));
+			}
+			else
+			{
+				string groupName = string.IsNullOrEmpty(design!.ParentVariant) ? design.DesignName : design.ParentVariant!;
+				NailDesign group = db.FindNailDesignByDesignName(groupName) ?? design;
+				rowGroupName = group.DesignName;
+				rowDisplayName = DisplayOf(group);
+				members.Add(group);
+				members.AddRange(db.FindChildVariants(group.DesignName));
+			}
+
+			MultiNailRow? existing = this._multiNailRows.FirstOrDefault(r => r.GroupName == rowGroupName);
 			if (existing != null)
 			{
 				this.RemoveMultiNailRow(existing.Id);
 				return true;
 			}
 
-			string lang = LanguageManager.CurrentLanguageData.language;
-			string DisplayOf(NailDesign d) => d.DisplayNames?.GetValueOrDefault(lang, d.DesignName) ?? d.DesignName;
-
-			var members = new List<NailDesign> { group };
-			members.AddRange(db.FindChildVariants(group.DesignName));
-			bool hasChildren = members.Count > 1;
+			bool hasChildren = designGroup != null || members.Count > 1;
 
 			var variants = new List<MultiNailVariant>();
 			foreach (NailDesign member in members.Where(m => INailProcessor.IsInstalledDesign(m.DesignName)))
@@ -371,10 +387,10 @@ namespace world.anlabo.mdnailtool.Editor.Window
 			var row = new MultiNailRow
 			{
 				Id = this._multiNailNextId++,
-				GroupName = group.DesignName,
-				GroupDisplayName = DisplayOf(group),
+				GroupName = rowGroupName,
+				GroupDisplayName = rowDisplayName,
 				Variants = variants,
-				VariantIndex = System.Math.Max(0, variants.FindIndex(v => v.DesignName == design.DesignName)),
+				VariantIndex = System.Math.Max(0, variants.FindIndex(v => v.DesignName == design?.DesignName)),
 			};
 			this._multiNailRows.Add(row);
 			this.RefreshMultiNailRows();

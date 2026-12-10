@@ -341,13 +341,16 @@ namespace world.anlabo.mdnailtool.Editor.Window {
         private void LoadData() {
             using DBNailDesign db = new DBNailDesign();
             // 子バリアント(parentVariantが設定されているもの)はメインリストに表示しない
+            // まとめ(nailDesignGroup.json)のカードは個別のカードに足して出す。まとめでしか手に入らないネイルは個別のカードを出さない
             _allDesigns = db.collection
                 .Where(d => string.IsNullOrEmpty(d.ParentVariant))
+                .Where(d => !DBNailDesignGroup.IsGroupOnly(d))
+                .Concat(DBNailDesignGroup.CreateListEntries(db))
                 .OrderByDescending(d => d.EffectiveSortOrder)
                 .ThenByDescending(d => d.Id)
                 .ToList();
             _installedDesignGroups = _allDesigns
-                .Where(db.IsInstalledDesignGroup)
+                .Where(d => DBNailDesignGroup.IsInstalledListEntry(db, d))
                 .Select(d => d.DesignName)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
             UpdateFilter();
@@ -392,8 +395,8 @@ namespace world.anlabo.mdnailtool.Editor.Window {
                     if (favA != favB) return favB.CompareTo(favA);
                 }
                 if (_sortDropdown.index == 2) {
-                    int cA = GlobalSetting.DesignUseCount.GetValueOrDefault(a.DesignName, 0);
-                    int cB = GlobalSetting.DesignUseCount.GetValueOrDefault(b.DesignName, 0);
+                    int cA = DBNailDesignGroup.UseCountOf(a, GlobalSetting.DesignUseCount);
+                    int cB = DBNailDesignGroup.UseCountOf(b, GlobalSetting.DesignUseCount);
                     if (cA != cB) return cB.CompareTo(cA);
                 }
                 if (_sortDropdown.index == 0) {
@@ -464,7 +467,7 @@ namespace world.anlabo.mdnailtool.Editor.Window {
             });
             card.Add(linkLbl);
 
-            int count = GlobalSetting.DesignUseCount.GetValueOrDefault(design.DesignName, 0);
+            int count = DBNailDesignGroup.UseCountOf(design, GlobalSetting.DesignUseCount);
             var badge = new Label($"{count}");
             badge.AddToClassList("mdn-nail-badge");
             card.Add(badge);
