@@ -760,7 +760,7 @@ namespace world.anlabo.mdnailtool.Editor.Window
 			}
 			catch (NailToolUserException e)
 			{
-				ToolConsole.Warn("Window", $"{e.Message}\n{e.StackTrace}");
+				ToolConsole.Warn("Window", e.ToString());
 				this.ShowErrorBanner(e.Message);
 				this._userErrorCount++;
 				if (this._userErrorCount >= 2) {

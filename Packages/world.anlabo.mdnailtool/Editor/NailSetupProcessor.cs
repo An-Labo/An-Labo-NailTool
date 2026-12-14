@@ -532,19 +532,23 @@ namespace world.anlabo.mdnailtool.Editor {
         {
             // Never replace an earlier generated asset on a same-second/path collision.
             string uniquePath = path;
+            string guid = "";
             try
             {
                 uniquePath = AssetDatabase.GenerateUniqueAssetPath(path);
                 AssetDatabase.CreateAsset(asset, uniquePath);
-                string guid = AssetDatabase.AssetPathToGUID(uniquePath);
-                if (current != null && AssetDatabase.GetAssetPath(asset) == uniquePath && !string.IsNullOrEmpty(guid))
+                // Unity 6 returns an empty GetAssetPath inside StartAssetEditing, so only the GUID and the file decide.
+                guid = AssetDatabase.AssetPathToGUID(uniquePath);
+                // Register before checking so a failed save is still removed when the setup is rolled back.
+                if (current != null && !string.IsNullOrEmpty(guid))
                     current.createdAssets[uniquePath] = guid;
-                if (string.IsNullOrEmpty(uniquePath) || AssetDatabase.GetAssetPath(asset) != uniquePath
-                    || string.IsNullOrEmpty(guid) || !File.Exists(uniquePath))
+                if (string.IsNullOrEmpty(uniquePath) || string.IsNullOrEmpty(guid) || !File.Exists(uniquePath))
                     throw new IOException($"Generated asset was not saved: {uniquePath}");
             }
             catch (Exception ex)
             {
+                // Without a setup transaction nothing else would remove the half-saved asset.
+                if (current == null && !string.IsNullOrEmpty(guid)) AssetDatabase.DeleteAsset(uniquePath);
                 throw new NailToolUserException("NailSetup", $"Could not save generated asset: {uniquePath}", ex);
             }
         }

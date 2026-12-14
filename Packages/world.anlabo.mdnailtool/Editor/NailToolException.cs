@@ -39,7 +39,9 @@ namespace world.anlabo.mdnailtool.Editor {
 		}
 
 		public override string ToString() {
-			return $"{this.GetType().Name}{this.FormatLocation()} {this.Message}{this.FormatContext()}\n{this.StackTrace}";
+			// 外側の文だけでは何が失敗したか分からないため、内側のエラーも続けて出す。
+			string cause = this.InnerException == null ? "" : $"\n---> {this.InnerException}";
+			return $"{this.GetType().Name}{this.FormatLocation()} {this.Message}{this.FormatContext()}\n{this.StackTrace}{cause}";
 		}
 	}
 
